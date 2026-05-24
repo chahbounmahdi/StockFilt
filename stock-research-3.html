@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Outlier — Stock Research</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;0,900;1,400;1,500&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #e8e2d0;
+  --card: #ffffff;
+  --dark: #1a1a0e;
+  --text: #1a1a0e;
+  --muted: #7a7060;
+  --light-border: rgba(0,0,0,0.10);
+  --high: #7a1818;
+  --med-high: #7a560a;
+  --medium: #5a5a10;
+  --low: #555;
+  --real: #1a5020;
+  --hype: #7a1818;
+  --priced-in: #5a5a10;
+  --green: #1a5020;
+  --red: #7a1818;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg);min-height:100%}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+.screen{display:none;max-width:660px;margin:0 auto;padding:2rem 1.5rem 3rem}
+.screen.active{display:block}
+
+/* ── HOME ── */
+.home-meta{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;color:var(--muted);margin-bottom:3rem}
+.home-title{font-family:'Playfair Display',serif;font-size:56px;font-weight:900;line-height:1.05;margin-bottom:1rem}
+.home-sub{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:2.5rem;max-width:420px}
+.input-label{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.13em;color:var(--muted);margin-bottom:.5rem}
+.ticker-field{width:100%;background:transparent;border:none;border-bottom:2px solid var(--dark);padding:10px 0;font-size:36px;font-family:'Playfair Display',serif;font-weight:900;color:var(--dark);letter-spacing:.06em;text-transform:uppercase;outline:none}
+.ticker-field::placeholder{color:#c8c0a8;font-weight:700}
+.cta{width:100%;margin-top:1.5rem;padding:16px;background:var(--dark);color:#f0ead6;border:none;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;cursor:pointer;transition:opacity .15s}
+.cta:hover{opacity:.85}
+.cta:disabled{opacity:.3;cursor:not-allowed}
+
+/* ── LOADING ── */
+.load-wrap{text-align:center;padding:5rem 1rem}
+.load-ticker{font-family:'Playfair Display',serif;font-size:72px;font-weight:900;margin-bottom:.75rem}
+.load-label{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;color:var(--muted);margin-bottom:2rem}
+.dots{display:flex;justify-content:center;gap:7px}
+.dots span{width:6px;height:6px;background:var(--muted);border-radius:50%;animation:blink 1.2s infinite}
+.dots span:nth-child(2){animation-delay:.2s}
+.dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.15}40%{opacity:1}}
+
+/* ── SHARED ── */
+.row-meta{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;color:var(--muted);margin-bottom:1.5rem}
+.big-ticker{font-family:'Playfair Display',serif;font-size:60px;font-weight:900;line-height:1;display:inline}
+.big-dot{font-family:'Playfair Display',serif;font-size:60px;font-weight:900;color:var(--muted);margin:0 2px}
+.big-sub{font-family:'Playfair Display',serif;font-style:italic;font-size:20px;color:var(--muted);margin-top:.25rem;margin-bottom:1.5rem}
+.step-track{display:flex;gap:7px;margin-bottom:1.75rem}
+.step-seg{height:3px;flex:1;background:rgba(0,0,0,0.12)}
+.step-seg.active{background:var(--dark)}
+.step-seg.done{background:var(--green)}
+.step-seg.fail{background:var(--red)}
+
+/* ── RISK CARDS ── */
+.risk-card{background:var(--card);padding:1.2rem 1.2rem 1.2rem 1.4rem;border-left:5px solid #888;margin-bottom:10px}
+.risk-card.high{border-left-color:var(--high)}
+.risk-card.med-high{border-left-color:var(--med-high)}
+.risk-card.medium{border-left-color:var(--medium)}
+.risk-card.low{border-left-color:#888}
+.rc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:.5rem}
+.rc-title{font-size:18px;font-weight:600;line-height:1.2;flex:1}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;letter-spacing:.07em;padding:5px 10px;color:#fff;flex-shrink:0;white-space:nowrap}
+.badge.high{background:var(--high)}
+.badge.med-high{background:var(--med-high)}
+.badge.medium{background:var(--medium)}
+.badge.low{background:#888}
+.badge.real{background:var(--real)}
+.badge.hype{background:var(--hype)}
+.badge.priced-in{background:var(--priced-in)}
+.rc-desc{font-size:14px;line-height:1.65;color:var(--text);margin-bottom:.45rem}
+.rc-source{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);font-style:italic}
+
+/* ── VERDICT BAR ── */
+.verdict-bar{background:var(--dark);color:#f0ead6;padding:1.4rem 1.5rem;margin-bottom:1.25rem}
+.verdict-label-txt{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.15em;color:rgba(240,234,214,.45);margin-bottom:.4rem}
+.verdict-main{font-size:20px;font-weight:600;line-height:1.4}
+
+/* ── BUTTONS ── */
+.outline-btn{width:100%;padding:13px;background:transparent;border:1.5px solid var(--dark);color:var(--dark);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.12em;cursor:pointer;transition:all .15s;margin-bottom:.75rem}
+.outline-btn:hover{background:var(--dark);color:#f0ead6}
+.outline-btn:disabled{opacity:.28;cursor:not-allowed}
+.back-btn{background:none;border:none;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:var(--muted);cursor:pointer;padding:0}
+.back-btn:hover{color:var(--dark)}
+
+/* ── QUALITY GATE ── */
+.score-row{display:flex;align-items:flex-end;gap:1.25rem;flex-wrap:wrap;margin-bottom:1.5rem}
+.score-block .score-val{font-family:'Playfair Display',serif;font-size:64px;font-weight:900;color:var(--red);line-height:1}
+.score-block .score-denom{font-size:18px;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;font-weight:300}
+.verdict-pill{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:500;letter-spacing:.1em;padding:12px 22px;color:#fff;align-self:flex-end}
+.verdict-pill.avoid{background:var(--red)}
+.verdict-pill.pass{background:var(--green)}
+.verdict-pill.watch{background:var(--med-high)}
+.floor-banner{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;margin-bottom:1.25rem;color:#fff}
+.floor-banner.failed{background:var(--red)}
+.floor-banner.passed{background:var(--green)}
+.floor-name{font-size:14px;font-weight:600}
+.floor-trigger{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;opacity:.85}
+.checks-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem}
+@media(max-width:460px){.checks-grid{grid-template-columns:1fr}}
+.checks-col-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.13em;color:var(--muted);margin-bottom:.75rem}
+.check-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--light-border);font-size:13px}
+.check-row:last-child{border-bottom:none}
+.check-val-wrap{font-family:'IBM Plex Mono',monospace;font-size:12px;display:flex;align-items:center;gap:6px}
+.ck{font-size:14px}
+.ck.p{color:var(--green)}
+.ck.f{color:var(--red)}
+
+/* ── CATALYST META ── */
+.cat-meta{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.05em;color:var(--muted);margin-bottom:.45rem}
+.catalyst-card{background:var(--card);padding:1.2rem 1.2rem 1.2rem 1.4rem;border-left:5px solid #888;margin-bottom:10px}
+.catalyst-card.real{border-left-color:var(--real)}
+.catalyst-card.hype{border-left-color:var(--hype)}
+.catalyst-card.priced-in{border-left-color:var(--priced-in)}
+
+/* ── ERROR ── */
+.err-box{background:#fff5f5;border-left:5px solid var(--red);padding:1rem 1.25rem;font-size:13px;line-height:1.7;margin-bottom:1rem;white-space:pre-wrap}
+
+.section-divider{height:1px;background:var(--light-border);margin:1.5rem 0}
+.verdict-center-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.15em;color:var(--muted);text-align:center;margin-bottom:.6rem}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div class="screen active" id="screen-home">
+  <div class="home-meta">
+    <span>OUTLIER RESEARCH</span>
+    <span>V2 — LIVE DATA</span>
+  </div>
+  <h1 class="home-title">Stock<br>Research<br>Pipeline.</h1>
+  <p class="home-sub">3-filter system. Bear case → Quality gate → Catalyst scan. Live SEC filings, earnings transcripts, financial news.</p>
+  <div class="input-label">ENTER TICKER SYMBOL</div>
+  <input class="ticker-field" type="text" id="ticker-input" placeholder="AAPL" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false">
+  <button class="cta" id="start-btn" onclick="startPipeline()">RUN FULL ANALYSIS →</button>
+</div>
+
+<!-- LOADING -->
+<div class="screen" id="screen-loading">
+  <div class="load-wrap">
+    <div class="load-ticker" id="load-ticker">—</div>
+    <div class="load-label" id="load-label">SEARCHING FILINGS</div>
+    <div class="dots"><span></span><span></span><span></span></div>
+  </div>
+</div>
+
+<!-- STEP 1 -->
+<div class="screen" id="screen-s1">
+  <div class="row-meta">
+    <span>BEAR CASE — OUTPUT</span>
+    <span>V1 OUTLIER</span>
+  </div>
+  <div>
+    <span class="big-ticker" id="s1-name">AAPL</span><span class="big-dot">.</span>
+  </div>
+  <div class="big-sub">3 reasons not to own this.</div>
+  <div class="step-track">
+    <div class="step-seg active" id="seg1-a"></div>
+    <div class="step-seg" id="seg1-b"></div>
+    <div class="step-seg" id="seg1-c"></div>
+  </div>
+  <div id="s1-cards"></div>
+  <div id="s1-err" class="err-box" style="display:none"></div>
+  <div class="verdict-bar">
+    <div class="verdict-label-txt" id="s1-vl">SKIP TRIGGER</div>
+    <div class="verdict-main" id="s1-vm">—</div>
+  </div>
+  <button class="outline-btn" id="s1-next" onclick="goToLoading2()">CONTINUE TO QUALITY GATE →</button>
+  <button class="back-btn" onclick="goHome()">← new ticker</button>
+</div>
+
+<!-- STEP 2 -->
+<div class="screen" id="screen-s2">
+  <div class="row-meta">
+    <span>CONVICTION SCORE — <span id="s2-hdr">AAPL</span></span>
+    <span>V1 CORE</span>
+  </div>
+  <div class="score-row">
+    <div>
+      <span class="big-ticker" id="s2-name">AAPL</span><span class="big-dot">.</span>
+    </div>
+    <div class="score-block">
+      <span class="score-val" id="s2-score">—</span>
+      <span class="score-denom"> / 100</span>
+    </div>
+    <div class="verdict-pill avoid" id="s2-pill">AVOID</div>
+  </div>
+  <div class="step-track">
+    <div class="step-seg done" id="seg2-a"></div>
+    <div class="step-seg active" id="seg2-b"></div>
+    <div class="step-seg" id="seg2-c"></div>
+  </div>
+  <div class="floor-banner failed" id="s2-floor">
+    <span class="floor-name" id="s2-floor-name">Quality Floor failed</span>
+    <span class="floor-trigger" id="s2-floor-trigger">—</span>
+  </div>
+  <div class="checks-grid">
+    <div>
+      <div class="checks-col-label">QUALITY GATE</div>
+      <div id="s2-qchecks"></div>
+    </div>
+    <div>
+      <div class="checks-col-label">DISCOUNT GATE</div>
+      <div id="s2-dchecks"></div>
+    </div>
+  </div>
+  <div id="s2-err" class="err-box" style="display:none"></div>
+  <div class="verdict-bar">
+    <div class="verdict-label-txt">VERDICT</div>
+    <div class="verdict-main" id="s2-vm">—</div>
+  </div>
+  <button class="outline-btn" id="s2-next" onclick="goToLoading3()">CONTINUE TO CATALYST SCAN →</button>
+  <button class="back-btn" onclick="goHome()">← new ticker</button>
+</div>
+
+<!-- STEP 3 -->
+<div class="screen" id="screen-s3">
+  <div class="row-meta">
+    <span>CATALYST TEST — <span id="s3-hdr">AAPL</span></span>
+    <span>V3 GATE</span>
+  </div>
+  <div>
+    <span class="big-ticker" id="s3-name">AAPL</span><span class="big-dot">.</span>
+  </div>
+  <div class="big-sub">Any real catalysts in 12 months?</div>
+  <div class="step-track">
+    <div class="step-seg done" id="seg3-a"></div>
+    <div class="step-seg done" id="seg3-b"></div>
+    <div class="step-seg active" id="seg3-c"></div>
+  </div>
+  <div id="s3-cards"></div>
+  <div id="s3-err" class="err-box" style="display:none"></div>
+  <div class="verdict-center-label">VERDICT</div>
+  <div class="verdict-bar">
+    <div class="verdict-main" id="s3-vm">—</div>
+  </div>
+  <button class="back-btn" onclick="goHome()">← new ticker</button>
+</div>
+
+<script>
+let TICKER = '';
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function setLoad(label) {
+  document.getElementById('load-ticker').textContent = TICKER;
+  document.getElementById('load-label').textContent = label;
+}
+
+function goHome() { showScreen('screen-home'); }
+
+function startPipeline() {
+  const val = document.getElementById('ticker-input').value.trim().toUpperCase();
+  if (!val) { alert('Enter a ticker symbol first.'); return; }
+  TICKER = val;
+  setLoad('SEARCHING SEC FILINGS & EARNINGS TRANSCRIPTS');
+  showScreen('screen-loading');
+  runStep1();
+}
+
+async function callClaude(prompt, loadMsg) {
+  setLoad(loadMsg);
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1500,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: [{ role: 'user', content: prompt }]
+    })
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.error?.message || 'API error ' + res.status);
+  }
+  const data = await res.json();
+  const raw = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('No JSON in response. Raw:\n' + raw.slice(0, 300));
+  return JSON.parse(m[0]);
+}
+
+/* ── STEP 1 ── */
+async function runStep1() {
+  const prompt = `You are a skeptical short-seller. Research the stock ${TICKER} using live web search.
+
+Search SEC filings, earnings transcripts, and recent financial news. Analyze these 5 risk factors:
+1. REVENUE TREND — YoY growth direction over last 4 quarters (rate of change)
+2. MARGIN PRESSURE — Gross AND operating margin trend last 4 quarters
+3. COMPETITIVE THREAT — Name the SPECIFIC competitor taking share and exact magnitude
+4. INSIDER ACTIVITY — Unscheduled Form 4 sells last 90 days (NOT 10b5-1 planned transactions), net $ amount
+5. GUIDANCE PATTERN — Beats/misses/cuts last 4 quarters, hedging language on latest call
+
+Apply decision rules:
+- 2+ HIGH → SKIP
+- 1 HIGH + 2+ MEDIUM → SKIP  
+- All LOW/MEDIUM → PROCEED
+
+Return ONLY valid JSON (no markdown, no explanation, no code block):
+{"ticker":"${TICKER}","risks":[{"title":"Short punchy title","severity":"HIGH","description":"2-3 sentences with specific data points and numbers","source":"Exact filing name or news source"},{"title":"...","severity":"MEDIUM","description":"...","source":"..."},{"title":"...","severity":"LOW","description":"...","source":"..."}],"decision":"SKIP","skip_reason":"One sentence why filtered, or empty string if PROCEED"}
+severity values: HIGH, MED-HIGH, MEDIUM, LOW — decision values: SKIP or PROCEED`;
+
+  try {
+    const d = await callClaude(prompt, 'ANALYZING RED FLAGS');
+    renderS1(d);
+  } catch(e) {
+    showScreen('screen-s1');
+    document.getElementById('s1-err').style.display = 'block';
+    document.getElementById('s1-err').textContent = 'Error: ' + e.message + '\n\nMake sure this file is hosted on Netlify (not opened from your Downloads folder).';
+    document.getElementById('s1-name').textContent = TICKER;
+    document.getElementById('s1-next').disabled = true;
+  }
+}
+
+function sevClass(s) {
+  if (!s) return 'medium';
+  const v = s.toLowerCase();
+  if (v === 'high') return 'high';
+  if (v.includes('med') && v.includes('high')) return 'med-high';
+  if (v === 'medium' || v === 'med') return 'medium';
+  return 'low';
+}
+function sevLabel(s) {
+  if (!s) return 'MEDIUM';
+  const v = s.toUpperCase();
+  if (v === 'MEDIUM-HIGH') return 'MED-HIGH';
+  return v;
+}
+
+function renderS1(d) {
+  document.getElementById('s1-name').textContent = d.ticker || TICKER;
+  const isSkip = (d.decision || '').toUpperCase() === 'SKIP';
+  const cards = document.getElementById('s1-cards');
+  cards.innerHTML = (d.risks || []).map(r => {
+    const cls = sevClass(r.severity);
+    return `<div class="risk-card ${cls}">
+      <div class="rc-top">
+        <div class="rc-title">${r.title || ''}</div>
+        <div class="badge ${cls}">${sevLabel(r.severity)}</div>
+      </div>
+      <div class="rc-desc">${r.description || ''}</div>
+      <div class="rc-source">Source: ${r.source || '—'}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('s1-vl').textContent = isSkip ? 'SKIP TRIGGER' : 'RESULT';
+  document.getElementById('s1-vm').textContent = isSkip
+    ? (d.skip_reason || 'Structural issues detected — skip.')
+    : 'No critical red flags. Proceeding to quality gate.';
+  if (isSkip) {
+    document.getElementById('s1-next').disabled = true;
+    document.getElementById('s1-next').textContent = 'FILTERED AT STEP 1 — SKIP';
+    document.getElementById('seg1-a').className = 'step-seg fail';
+  } else {
+    document.getElementById('seg1-a').className = 'step-seg done';
+    document.getElementById('seg1-b').className = 'step-seg active';
+  }
+  showScreen('screen-s1');
+}
+
+/* ── STEP 2 ── */
+function goToLoading2() {
+  setLoad('CHECKING ROIC, FCF & LEVERAGE');
+  showScreen('screen-loading');
+  runStep2();
+}
+
+async function runStep2() {
+  const prompt = `Run a quality gate on ${TICKER}. Use live web search for current TTM financial data. Never estimate from memory.
+
+Check these binary conditions with real numbers:
+1. ROIC ≥ 15% (TTM)
+2. Positive Free Cash Flow (last 4 quarters combined)
+3. Net Debt / EBITDA < 2x
+4. Revenue growing YoY in latest quarter
+
+Quality Floor auto-fail triggers:
+- Revenue declining 3+ consecutive quarters
+- Unscheduled insider sells > $50M last 90 days
+- Guidance cut in last 12 months
+
+Discount indicators (these are informational, not pass/fail):
+- How far off 52-week high (e.g. -42%)
+- Forward P/E vs historical (is it lower than usual?)
+
+Conviction score 0–100 based purely on business quality (higher = better business).
+Verdict label: AVOID (score < 50), WATCH (50–70), BUY (>70)
+
+Return ONLY valid JSON (no markdown):
+{"ticker":"${TICKER}","score":40,"verdict":"AVOID","quality_floor":{"passed":false,"trigger":"REV DECLINING 3+ QTRS"},"quality_checks":[{"label":"ROIC ≥ 15%","value":"12.4%","pass":false},{"label":"Positive FCF","value":"$5.8B","pass":true},{"label":"Debt < 2x","value":"1.1x","pass":true},{"label":"Revenue YoY","value":"-9%","pass":false}],"discount_checks":[{"label":"Off 52-wk high","value":"-42%","pass":true},{"label":"Fwd P/E lower","value":"21.4x","pass":true}],"decision":"SKIP","summary":"One sentence verdict."}
+decision values: SKIP or PROCEED`;
+
+  try {
+    const d = await callClaude(prompt, 'RUNNING QUALITY GATE');
+    renderS2(d);
+  } catch(e) {
+    showScreen('screen-s2');
+    document.getElementById('s2-err').style.display = 'block';
+    document.getElementById('s2-err').textContent = 'Error: ' + e.message;
+    document.getElementById('s2-name').textContent = TICKER;
+    document.getElementById('s2-hdr').textContent = TICKER;
+    document.getElementById('s2-next').disabled = true;
+  }
+}
+
+function renderS2(d) {
+  document.getElementById('s2-hdr').textContent = d.ticker || TICKER;
+  document.getElementById('s2-name').textContent = d.ticker || TICKER;
+  document.getElementById('s2-score').textContent = d.score ?? '—';
+  const pill = document.getElementById('s2-pill');
+  pill.textContent = d.verdict || 'AVOID';
+  pill.className = 'verdict-pill ' + (d.verdict === 'BUY' ? 'pass' : d.verdict === 'WATCH' ? 'watch' : 'avoid');
+
+  const floorPassed = d.quality_floor?.passed;
+  const floorEl = document.getElementById('s2-floor');
+  floorEl.className = 'floor-banner ' + (floorPassed ? 'passed' : 'failed');
+  document.getElementById('s2-floor-name').textContent = floorPassed ? 'Quality Floor passed' : 'Quality Floor failed';
+  document.getElementById('s2-floor-trigger').textContent = floorPassed ? '' : (d.quality_floor?.trigger || '');
+
+  const mkChecks = (list) => (list || []).map(c =>
+    `<div class="check-row">
+      <span>${c.label}</span>
+      <span class="check-val-wrap">${c.value} <span class="ck ${c.pass ? 'p' : 'f'}">${c.pass ? '✓' : '✗'}</span></span>
+    </div>`).join('');
+
+  document.getElementById('s2-qchecks').innerHTML = mkChecks(d.quality_checks);
+  document.getElementById('s2-dchecks').innerHTML = mkChecks(d.discount_checks);
+  document.getElementById('s2-vm').textContent = d.summary || '';
+
+  const isSkip = (d.decision || '').toUpperCase() === 'SKIP';
+  if (isSkip) {
+    document.getElementById('s2-next').disabled = true;
+    document.getElementById('s2-next').textContent = 'FILTERED AT STEP 2 — SKIP';
+    document.getElementById('seg2-b').className = 'step-seg fail';
+  } else {
+    document.getElementById('seg2-b').className = 'step-seg done';
+    document.getElementById('seg2-c').className = 'step-seg active';
+  }
+  showScreen('screen-s2');
+}
+
+/* ── STEP 3 ── */
+function goToLoading3() {
+  setLoad('SCANNING BULL-CASE CATALYSTS');
+  showScreen('screen-loading');
+  runStep3();
+}
+
+async function runStep3() {
+  const prompt = `For ${TICKER}, identify the 3 primary bull-case catalysts in the next 12 months. Use live web search.
+
+Score each catalyst:
+- PROBABILITY: LOW / MEDIUM / HIGH
+- MAGNITUDE: LOW / MEDIUM / HIGH
+- TIMING: 0-6MO / 6-12MO / 12-18MO / UNCERTAIN
+- ALREADY PRICED IN: Y / N
+
+Tag each as exactly one of:
+- REAL: high probability + meaningful magnitude + NOT priced in + clear timing
+- HYPE: narrative without measurable proof or evidence of inflection
+- PRICED IN: consensus already assumes this; no re-rate even if it hits
+
+Decision:
+- 0 REAL catalysts within 12 months → SKIP
+- 1+ REAL → SURVIVED
+
+Return ONLY valid JSON (no markdown):
+{"ticker":"${TICKER}","catalysts":[{"title":"Catalyst name","tag":"HYPE","probability":"LOW","magnitude":"HIGH","timing":"12-18MO","description":"2 sentences with evidence.","source":"Source name"},{"title":"...","tag":"PRICED IN","probability":"MEDIUM","magnitude":"MEDIUM","timing":"6-12MO","description":"...","source":"..."},{"title":"...","tag":"REAL","probability":"HIGH","magnitude":"HIGH","timing":"0-6MO","description":"...","source":"..."}],"decision":"SKIP","verdict":"Final verdict sentence."}
+tag values: REAL, HYPE, PRICED IN — decision values: SKIP or SURVIVED`;
+
+  try {
+    const d = await callClaude(prompt, 'SCORING CATALYSTS');
+    renderS3(d);
+  } catch(e) {
+    showScreen('screen-s3');
+    document.getElementById('s3-err').style.display = 'block';
+    document.getElementById('s3-err').textContent = 'Error: ' + e.message;
+    document.getElementById('s3-name').textContent = TICKER;
+    document.getElementById('s3-hdr').textContent = TICKER;
+  }
+}
+
+function tagClass(t) {
+  if (!t) return 'hype';
+  const v = t.toLowerCase();
+  if (v === 'real') return 'real';
+  if (v.includes('priced')) return 'priced-in';
+  return 'hype';
+}
+function tagLabel(t) {
+  if (!t) return 'HYPE';
+  if (t.toLowerCase().includes('priced')) return 'PRICED IN';
+  return t.toUpperCase();
+}
+
+function renderS3(d) {
+  document.getElementById('s3-hdr').textContent = d.ticker || TICKER;
+  document.getElementById('s3-name').textContent = d.ticker || TICKER;
+  const cards = document.getElementById('s3-cards');
+  cards.innerHTML = (d.catalysts || []).map(c => {
+    const cls = tagClass(c.tag);
+    return `<div class="catalyst-card ${cls}">
+      <div class="rc-top">
+        <div class="rc-title">${c.title || ''}</div>
+        <div class="badge ${cls}">${tagLabel(c.tag)}</div>
+      </div>
+      <div class="cat-meta">PROB: ${c.probability || '—'} · MAG: ${c.magnitude || '—'} · TIMING: ${c.timing || '—'}</div>
+      <div class="rc-desc">${c.description || ''}</div>
+      ${c.source ? `<div class="rc-source">Source: ${c.source}</div>` : ''}
+    </div>`;
+  }).join('');
+  document.getElementById('s3-vm').textContent = d.verdict || '';
+  const isSkip = (d.decision || '').toUpperCase() === 'SKIP';
+  document.getElementById('seg3-c').className = 'step-seg ' + (isSkip ? 'fail' : 'done');
+  showScreen('screen-s3');
+}
+
+/* input helpers */
+const inp = document.getElementById('ticker-input');
+inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase(); });
+inp.addEventListener('keydown', e => { if (e.key === 'Enter') startPipeline(); });
+</script>
+</body>
+</html>
